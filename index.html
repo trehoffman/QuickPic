@@ -1,37 +1,87 @@
 <!DOCTYPE html>
-
-<html>
+<html lang="en">
     <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>QuickPic</title>
-        <meta charset="UTF-8"/>
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
+        <link rel="stylesheet" href="css/quickpic.css">
+        <link rel="stylesheet" href="css/demo.css">
     </head>
     <body>
-        <button type="button" class="quickpic">QuickPic</button>
-        <ul class="downloads"></ul>
-    </body>
-    <script src="js/quickpic.js"></script>
-    <script>
-        document.addEventListener('click', function(e) {
-            if (e.target.classList.contains('quickpic')) {
+        <main>
+            <h1>QuickPic</h1>
+            <button type="button" class="quickpic">Add a picture</button>
+            <p class="empty" role="status">No files yet.</p>
+            <ul class="downloads" aria-label="Files"></ul>
+        </main>
+        <script src="js/quickpic.js"></script>
+        <script>
+            var opener = document.querySelector('button.quickpic');
+            var list = document.querySelector('ul.downloads');
+            var status_text = document.querySelector('.empty');
+
+            function updateStatus() {
+                var count = list.children.length;
+                status_text.textContent = count ? count + (count === 1 ? ' file' : ' files') : 'No files yet.';
+            }
+
+            function createThumbnail(file, url) {
+                var badge = document.createElement('span');
+                badge.className = 'thumbnail';
+                badge.textContent = file.extension.toUpperCase().slice(0, 5) || 'FILE';
+                if (file.type !== 'image') return badge;
+
+                var image = document.createElement('img');
+                image.className = 'thumbnail';
+                image.alt = '';
+                image.onerror = function () { image.replaceWith(badge); };
+                image.src = url;
+                return image;
+            }
+
+            opener.addEventListener('click', function () {
                 new QuickPic({
-                    file: new File({
-                        supported_extensions: ['jpg','jpeg','tiff','gif','bmp','png','webp','ppm','pgm','pbm','pnm','pdf'],
-                        size_limit: (1048576*10)
+                    file: new QuickPicFile({
+                        supported_extensions: ['jpg', 'jpeg', 'tiff', 'gif', 'bmp', 'png', 'webp', 'ppm', 'pgm', 'pbm', 'pnm', 'pdf'],
+                        size_limit: 10 * 1024 * 1024
                     })
                 });
-            }
-        });
+            });
 
-        document.addEventListener('quickpicresults', function(e) {
-            var file = e.detail;
-            console.log(file);
-            var filename = file.name || (Date.now().toString() + '.' +  file.extension);
-            var base64 = file.base64;
+            document.addEventListener('quickpicresults', function (e) {
+                var file = e.detail;
+                var url = URL.createObjectURL(file.blob);
 
-            document.querySelector('ul.downloads').innerHTML += '<li>'
-                + '<a href="' + base64 + '" download="' + filename + '">' + filename + '</a>'
-                + '</li>';
-        });
-    </script>
+                var link = document.createElement('a');
+                link.href = url;
+                link.download = file.name;
+                link.textContent = file.name;
+
+                var size = document.createElement('span');
+                size.className = 'size';
+                size.textContent = Math.max(1, Math.round(file.size / 1024)).toLocaleString() + ' KB';
+
+                var info = document.createElement('div');
+                info.className = 'info';
+                info.append(link, size);
+
+                var remove = document.createElement('button');
+                remove.type = 'button';
+                remove.textContent = 'Remove';
+                remove.setAttribute('aria-label', 'Remove ' + file.name);
+
+                var item = document.createElement('li');
+                item.append(createThumbnail(file, url), info, remove);
+                remove.addEventListener('click', function () {
+                    URL.revokeObjectURL(url);
+                    item.remove();
+                    updateStatus();
+                    opener.focus();
+                });
+
+                list.prepend(item);
+                updateStatus();
+            });
+        </script>
+    </body>
 </html>
